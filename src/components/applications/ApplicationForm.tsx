@@ -43,7 +43,7 @@ export default function ApplicationForm({ onCancel }:{ onCancel: () => void }){
     const [jobUrl, setJobUrl] = useState("");
     const [notes, setNotes] = useState("");
 
-    function handleSubmit(event: React.FormEvent) {
+    async function handleSubmit(event: React.FormEvent) {
         // Without this the browser reloads the whole page, which is what
         // forms did before JavaScript existed. We want to send it ourselves.
         event.preventDefault();
@@ -64,7 +64,17 @@ export default function ApplicationForm({ onCancel }:{ onCancel: () => void }){
             notes: notes || undefined,
         };
 
-        console.log("Submitting:", payload);
+        // console.log("Submitting:", payload);
+        const response = await fetch("/api/applications", {
+            method: "POST",
+            headers: { "Content-Type": "application/json"},
+            body: JSON.stringify(payload),
+        });
+        
+        const result = await response.json();
+
+        console.log("Status:", response.status);
+        console.log("Response:", result);
     }
 
     // A real <form> means the Enter key submits, exactly as people expect.
