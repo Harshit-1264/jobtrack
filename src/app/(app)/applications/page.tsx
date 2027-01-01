@@ -1,7 +1,7 @@
-import ModalTest from "@/components/applications/ModalTest";
+import AddApplicationButton from "@/components/applications/AddApplicationButton";
 import StatusBadge from "@/components/ui/StatusBadge";
 import { prisma } from "@/lib/prisma";
-import { Briefcase, Pencil, Plus, Trash2 } from "lucide-react";
+import { Briefcase, Pencil, Trash2 } from "lucide-react";
 
 const companyColors = [
   "bg-blue-100 text-blue-700",
@@ -25,20 +25,6 @@ function formatDate(date: Date) {
   });
 }
 
-// Rendered in two places, so the styling lives in one.
-function AddApplicationButton() {
-  return (
-    <button
-      type="button"
-      className="flex h-11 shrink-0 items-center gap-2 rounded-lg bg-blue-500 px-4 text-sm font-semibold text-white hover:bg-blue-600"
-    >
-      <Plus className="h-4 w-4" />
-      <span className="hidden sm:inline">Add Application</span>
-      <span className="sm:hidden">Add</span>
-    </button>
-  );
-}
-
 // Server Component: runs on the server, so it queries Prisma directly.
 // No fetch, no useEffect — the API routes are for what the browser does later.
 export default async function ApplicationsPage() {
@@ -60,7 +46,6 @@ export default async function ApplicationsPage() {
         </div>
 
         <AddApplicationButton />
-        <ModalTest />
       </div>
 
       {applications.length === 0 ? (
