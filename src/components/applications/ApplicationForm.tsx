@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import TextField from "@/components/ui/TextField";
 import SelectField from "@/components/ui/SelectField";
 
@@ -27,7 +28,16 @@ function todayISO() {
 // All nine field values live HERE, not inside TextField/SelectField.
 // Those components only draw what they are given. Keeping the values in one
 // place is what makes it possible to send them all to the API in one go later.
-export default function ApplicationForm({ onCancel }:{ onCancel: () => void }){
+// Two separate callbacks on purpose: today both just close the modal, but
+// "the user backed out" and "the row was saved" are different events, and
+// only onSuccess should ever trigger things like a toast or a redirect.
+export default function ApplicationForm({ 
+    onCancel,
+    onSuccess,
+}:{ 
+    onCancel: () => void;
+    onSuccess: () => void;
+}){
     const [companyName, setCompanyName] = useState("");
     const [jobTitle, setJobTitle] = useState("");
     const [location, setLocation] = useState("");
@@ -43,38 +53,64 @@ export default function ApplicationForm({ onCancel }:{ onCancel: () => void }){
     const [jobUrl, setJobUrl] = useState("");
     const [notes, setNotes] = useState("");
 
+    const [isSubmitting, setIsSubmitting] = useState(false);
+
+    // Needed for router.refresh() below — the list is a Server Component,
+    // so only the server can produce updated HTML for it.
+    const router = useRouter();
+
     async function handleSubmit(event: React.FormEvent) {
         // Without this the browser reloads the whole page, which is what
         // forms did before JavaScript existed. We want to send it ourselves.
         event.preventDefault();
 
-        // Collect all nine values into one object, shaped to match
-        // applicationSchema in src/lib/validations.ts.
-        const payload = {
-            companyName,
-            jobTitle,
-            location,
-            jobType,
-            status,
-            applicationDate, // "2026-10-18"; z.coerce.date() turns it into a Date
-            // Blank optional fields must be ABSENT, not "". z.url() rejects an
-            // empty string, and z.number() rejects a string of digits.
-            salary: salary ? Number(salary) : undefined,
-            jobUrl: jobUrl || undefined,
-            notes: notes || undefined,
-        };
+        if(isSubmitting) return;  // already sending — ignore this click
+        setIsSubmitting(true);
+        try{
+            // Collect all nine values into one object, shaped to match
+            // applicationSchema in src/lib/validations.ts.
+            const payload = {
+                companyName,
+                jobTitle,
+                location,
+                jobType,
+                status,
+                applicationDate, // "2026-10-18"; z.coerce.date() turns it into a Date
+                // Blank optional fields must be ABSENT, not "". z.url() rejects an
+                // empty string, and z.number() rejects a string of digits.
+                salary: salary ? Number(salary) : undefined,
+                jobUrl: jobUrl || undefined,
+                notes: notes || undefined,
+            };
 
-        // console.log("Submitting:", payload);
-        const response = await fetch("/api/applications", {
-            method: "POST",
-            headers: { "Content-Type": "application/json"},
-            body: JSON.stringify(payload),
-        });
-        
-        const result = await response.json();
+            const response = await fetch("/api/applications", {
+                method: "POST",
+                headers: { "Content-Type": "application/json"},
+                body: JSON.stringify(payload),
+            });
+            
+            const result = await response.json();
 
-        console.log("Status:", response.status);
-        console.log("Response:", result);
+            // fetch only rejects on a network failure. A 400 or 500 still counts
+            // as "the request worked", so the status has to be checked by hand.
+            // response.ok is true for 200-299.
+            if(!response.ok) {
+                // Returning early leaves the modal open with the user's typing
+                // intact. C3 will show this message on the field instead.
+                console.error("Save failed:", result);
+                return;
+            }
+
+            // The list is rendered on the server, so ask the server to run its
+            // Prisma query again and send down fresh HTML.
+            router.refresh();
+
+            // refresh() does not block, so the modal closes straight away while
+            // the fresh HTML is still on its way.
+            onSuccess();
+        } finally {
+            setIsSubmitting(false);
+        }
     }
 
     // A real <form> means the Enter key submits, exactly as people expect.
@@ -184,9 +220,10 @@ export default function ApplicationForm({ onCancel }:{ onCancel: () => void }){
                 </button>
                 <button
                     type="submit"
+                    disabled={isSubmitting}
                     className="h-11 rounded-lg bg-blue-500 px-4 text-sm font-semibold text-white hover:bg-blue-600"
                 >
-                    Save Application
+                    {isSubmitting ? "Saving..." : "Save Application"}
                 </button>
             </div>
         </form>

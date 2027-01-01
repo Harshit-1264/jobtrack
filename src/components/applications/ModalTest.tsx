@@ -22,7 +22,10 @@ export default function ModalTest() {
                 title="Add Application"
             >
                 {/* <p>This form will go here.</p> this becomes children */}
-                <ApplicationForm onCancel = {() => setIsOpen(false)} />
+                <ApplicationForm 
+                    onCancel = {() => setIsOpen(false)} 
+                    onSuccess = {() => setIsOpen(false)} 
+                />
             </Modal>
         </>
     )
