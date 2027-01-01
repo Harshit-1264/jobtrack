@@ -7,6 +7,11 @@ import SelectField from "@/components/ui/SelectField";
 
 import {jobTypeLabels, statusLabels} from "@/lib/labels";
 import TextAreaField from "@/components/ui/TextAreaField";
+import type { ApplicationInput } from "@/lib/validations";
+
+// { companyName: "Company name is required", ... }
+// Partial, because most fields have no error most of the time.
+type FieldErrors = Partial<Record<keyof ApplicationInput, string>>;
 
 // Gives today's date as "2026-10-18". That exact shape is the only thing
 // an <input type="date"> accepts.
@@ -55,6 +60,11 @@ export default function ApplicationForm({
 
     const [isSubmitting, setIsSubmitting] = useState(false);
 
+    // fieldErrors go under their own inputs; formError goes in the red band
+    // above the buttons, for problems that belong to no single field.
+    const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+    const [formError, setFormError] = useState("");
+
     // Needed for router.refresh() below — the list is a Server Component,
     // so only the server can produce updated HTML for it.
     const router = useRouter();
@@ -66,6 +76,9 @@ export default function ApplicationForm({
 
         if(isSubmitting) return;  // already sending — ignore this click
         setIsSubmitting(true);
+        // Forget the previous attempt, or fixed fields would stay red.
+        setFieldErrors({});
+        setFormError("");
         try{
             // Collect all nine values into one object, shaped to match
             // applicationSchema in src/lib/validations.ts.
@@ -96,8 +109,14 @@ export default function ApplicationForm({
             // response.ok is true for 200-299.
             if(!response.ok) {
                 // Returning early leaves the modal open with the user's typing
-                // intact. C3 will show this message on the field instead.
-                console.error("Save failed:", result);
+                // intact. Only a 400 from Zod carries `fields`; a 500 does not.
+                const fields: FieldErrors | undefined = result.error?.fields;
+                setFieldErrors(fields ?? {});
+                setFormError(
+                    fields
+                        ? "Please fix the highlighted fields."
+                        : result.error?.message ?? "Could not save the application."
+                );
                 return;
             }
 
@@ -108,6 +127,10 @@ export default function ApplicationForm({
             // refresh() does not block, so the modal closes straight away while
             // the fresh HTML is still on its way.
             onSuccess();
+        } catch (error) {
+            // fetch itself failed (offline, server down), or the reply was not JSON.
+            console.error("Save failed:", error);
+            setFormError("Could not save. Check your connection and try again.");
         } finally {
             setIsSubmitting(false);
         }
@@ -119,6 +142,7 @@ export default function ApplicationForm({
             {/* using TextField component here */}
             <TextField 
                 id="companyName"
+                error={fieldErrors.companyName}
                 label="Company Name"
                 value={companyName}
                 onChange={setCompanyName}
@@ -127,6 +151,7 @@ export default function ApplicationForm({
 
             <TextField 
                 id="jobTitle"
+                error={fieldErrors.jobTitle}
                 label="Job Title"
                 value={jobTitle}
                 onChange={setJobTitle}
@@ -135,6 +160,7 @@ export default function ApplicationForm({
 
             <TextField 
                 id="location"
+                error={fieldErrors.location}
                 label="Location"
                 value={location}
                 onChange={setLocation}
@@ -148,6 +174,7 @@ export default function ApplicationForm({
                 sync with the Prisma enum. */}
             <SelectField 
                 id="jobType"
+                error={fieldErrors.jobType}
                 label ="Job Type"
                 value={jobType}
                 onChange={setJobType}
@@ -161,6 +188,7 @@ export default function ApplicationForm({
                 "nothing picked yet" row to show. */}
             <SelectField 
                 id="status"
+                error={fieldErrors.status}
                 label ="Status"
                 value={status}
                 onChange={setStatus}
@@ -173,6 +201,7 @@ export default function ApplicationForm({
                 Its value is always a string like "2026-10-18". */}
             <TextField 
                 id="applicationDate"
+                error={fieldErrors.applicationDate}
                 label="Application Date"
                 value={applicationDate}
                 onChange={setApplicationDate}
@@ -182,6 +211,7 @@ export default function ApplicationForm({
             {/* type="number" shows the number keypad on phones. */}
             <TextField 
                 id="salary"
+                error={fieldErrors.salary}
                 label="Salary (optional)"
                 value={salary}
                 onChange={setSalary}
@@ -191,6 +221,7 @@ export default function ApplicationForm({
 
             <TextField 
                 id="jobUrl"
+                error={fieldErrors.jobUrl}
                 label="Job URL (optional)"
                 value={jobUrl}
                 onChange={setJobUrl}
@@ -201,12 +232,20 @@ export default function ApplicationForm({
             {/* Notes can be a paragraph, so a textarea instead of an input. */}
             <TextAreaField 
                 id="notes"
+                error={fieldErrors.notes}
                 label="Notes (optional)"
                 value={notes}
                 onChange={setNotes}
                 placeholder="Additional information about the application..."
                 rows={4}
             />
+
+            {/* role="alert" makes screen readers read this out when it appears. */}
+            {formError && (
+                <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                    {formError}
+                </p>
+            )}
 
             {/* Footer. Cancel MUST say type="button": inside a <form> a button
                 defaults to type="submit", so it would save instead of closing. */}
